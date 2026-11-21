@@ -67,6 +67,13 @@ export function passwordEntry(login: string): { name: string; salt: string; hash
   return null;
 }
 
+// Everyone who can sign in: the people tasks can be assigned to.
+export function people(): string[] {
+  const names = [...csv(process.env.ALLOWED_GITHUB_USERS), ...csv(process.env.PASSWORD_USERS).map((e) => e.split(":")[0])];
+  if (authDisabled()) names.push(DEV_SESSION.login);
+  return [...new Set(names.filter(Boolean))];
+}
+
 // GitHub and password names are separate lists, so a GitHub account can never take over a password user's name.
 export function isMember(login: string, via: Via): boolean {
   if (authDisabled()) return true;

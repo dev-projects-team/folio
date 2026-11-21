@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cleanPath } from "@/lib/paths";
 import { refreshSidebar } from "./Sidebar";
+import { useUi } from "./tracker/controls";
 
 const url = (p: string) => `/api/docs/${p.split("/").map(encodeURIComponent).join("/")}`;
 type Status = "loading" | "saved" | "unsaved" | "saving" | "conflict" | "error" | "missing";
@@ -15,6 +16,7 @@ type Status = "loading" | "saved" | "unsaved" | "saving" | "conflict" | "error" 
 export default function DocEditor({ path }: { path: string }) {
   const editor = useCreateBlockNote();
   const router = useRouter();
+  const { confirm } = useUi();
   const sha = useRef<string>("");
   // Every sha this tab has loaded or saved. A poll that reports one of these is stale, not a new change.
   const seen = useRef(new Set<string>());
@@ -133,7 +135,7 @@ export default function DocEditor({ path }: { path: string }) {
   }
 
   async function remove() {
-    if (!confirm(`Delete "${path}"? It stays in the git history.`)) return;
+    if (!(await confirm({ title: `Delete "${path.replace(/\.md$/, "")}"?`, body: "It stays in the git history.", action: "Delete doc", danger: true }))) return;
     const r = await fetch(url(path), { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sha: sha.current }) });
     if (!r.ok) {
       setMessage((await r.json()).error ?? "Delete failed.");

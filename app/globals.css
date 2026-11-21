@@ -57,3 +57,7 @@ body {
 .bn-container .bn-editor [data-content-type="table"] :is(td, th):first-child > p { max-width: 16rem; }
 .bn-container .bn-editor [data-content-type="table"] th:first-child { background: #f7f6f3; }
 .bn-container .bn-editor [data-content-type="table"] tr:hover > td:first-child { background: #fbfbfa; }
+
+/* Tracker controls: popovers scale in from the top, toasts rise in. Reduced motion turns both off (see controls.tsx). */
+@keyframes folio-pop { from { opacity: 0; transform: scale(0.97) translateY(-2px); } }
+@keyframes folio-toast { from { opacity: 0; transform: translateY(8px); } }

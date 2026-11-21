@@ -31,7 +31,7 @@ Operations: `list()` (recursive tree, `.md` only), `read(path)` → `{content, s
 - Paths are validated: relative, no `..`, no leading `/` or `.`, end in `.md`, characters `[A-Za-z0-9 _\-./]`.
 - `write` sends the `sha` the editor loaded. If the file changed since, GitHub returns 409/422 → the app shows "Changed by someone else. Reload." Last-write never silently overwrites.
 - Folders are plain containers (no folder page). Git has no empty folders, so "new folder" creates a hidden `folder/.keep`.
-- `snapshot()` returns every doc (path → sha) and every folder in one call. The sidebar polls it every 15s, so MCP edits show without a reload.
+- `snapshot()` returns every doc (path → sha) and every folder in one call. The sidebar polls it every 60s (ETag, so unchanged = 304), so MCP edits show without a reload.
 
 ## Auth
 - GitHub OAuth app (owned by the org). Routes `/api/auth/login`, `/api/auth/callback`, `/api/auth/logout`.
@@ -63,6 +63,15 @@ Operations: `list()` (recursive tree, `.md` only), `read(path)` → `{content, s
 - `/connect` page: MCP URL, Claude and ChatGPT steps, and a copyable setup prompt.
 - Limits: a code can be reused within its 5 minutes (PKCE still binds it to the client). There is no per-token revoke; revoke by removing the user. No login rate limit.
 - Agents use MCP, not git. The app reads GitHub on each request, so changes show on reload.
+
+## Tracker (v2, 2026-11-22)
+Pages: `/` My work (my tasks + today's log), `/tasks` (board with drag to change status, list, filters), `/projects`, `/projects/[id]` (milestones, linked docs folder, board), `/roadmap` (milestones on a 6-month timeline), `/daily` (team logs per day + tasks finished that day).
+- Storage: no database. `.folio/tracker.json` (projects, milestones, tasks) and `.folio/daily/YYYY-MM.json` in the content repo, through `Store.readData/writeData`. Hidden from the doc tree. Every change is one commit, e.g. "Task T-12: status done (by x)".
+- Writes: read → apply one op → write with the sha. On a conflict, wait a random 50–1000 ms and re-apply (up to 7 tries), so simultaneous saves never overwrite each other.
+- Load: pages are static shells; the browser fetches `/api/tracker` once and re-checks every 60 s while visible. ETags end to end (browser ↔ app ↔ GitHub), so "no change" is a 304. The sidebar doc poll is 60 s with ETags too.
+- Links: task → project, milestone (same project), assignee (team list from the env), doc path. Bad links are rejected.
+- MCP tools: `list_tasks`, `list_projects`, `tracker_change` (one op), `read_daily`, `write_daily`.
+- Limits: one file holds all tasks (fine to a few thousand). No comments, no notifications, no recurring tasks.
 
 ## v2 (later, not built)
 Dashboards pages reading Neon (100-account Instagram tracker, reel metrics), recent docs, full-text search.

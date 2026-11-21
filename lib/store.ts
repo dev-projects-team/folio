@@ -19,7 +19,17 @@ export interface Store {
   write(p: string, content: string, sha: string | null, author: string): Promise<string>;
   remove(p: string, sha: string, author: string): Promise<void>;
   rename(from: string, to: string, author: string): Promise<void>;
+  // App data (tasks, daily logs): JSON files under .folio/, hidden from the doc tree.
+  // readData returns null when the file does not exist yet. writeData uses the same sha check as write.
+  readData(p: string): Promise<Doc | null>;
+  writeData(p: string, content: string, sha: string | null, message: string): Promise<string>;
 }
+
+const DATA_PATH = /^\.folio\/[a-z0-9-]+(\/[a-z0-9-]+)*\.json$/;
+const checkData = (p: string) => {
+  if (!DATA_PATH.test(p)) throw new Error(`bad data path ${p}`);
+  return p;
+};
 
 // ---- Local folder (dev, or a Claude editing a local clone) ----
 class LocalStore implements Store {
@@ -66,7 +76,14 @@ class LocalStore implements Store {
       throw new NotFound(p);
     }
   }
-  async write(p: string, content: string, sha: string | null) {
+  // One write at a time, so "check the sha, then write" cannot interleave (GitHub does this check atomically).
+  private lock = Promise.resolve();
+  write(p: string, content: string, sha: string | null): Promise<string> {
+    const run = this.lock.then(() => this.writeNow(p, content, sha));
+    this.lock = run.then(() => undefined, () => undefined);
+    return run;
+  }
+  private async writeNow(p: string, content: string, sha: string | null) {
     const file = this.abs(p);
     const current = await fs.readFile(file, "utf8").catch(() => null);
     if (sha === null ? current !== null : current === null || this.hash(current) !== sha) throw new Conflict(p);
@@ -84,14 +101,27 @@ class LocalStore implements Store {
     await fs.mkdir(path.dirname(this.abs(to)), { recursive: true });
     await fs.rename(this.abs(from), this.abs(to));
   }
+  async readData(p: string) {
+    return this.read(checkData(p)).catch((e) => {
+      if (e instanceof NotFound) return null;
+      throw e;
+    });
+  }
+  async writeData(p: string, content: string, sha: string | null) {
+    return this.write(checkData(p), content, sha);
+  }
 }
 
 // ---- GitHub content repo (production). Every write is one commit on main. ----
 class GitHubStore implements Store {
   private api = "https://api.github.com";
+  // GET results by URL with their ETag. GitHub answers an unchanged resource with 304, which is fast and
+  // does not count against the rate limit. The cache lives as long as the server instance.
+  private etags = new Map<string, { etag: string; body: unknown }>();
   constructor(private repo: string, private token: string, private branch = "main") {}
 
   private async gh(method: string, url: string, body?: unknown) {
+    const hit = method === "GET" ? this.etags.get(url) : undefined;
     const r = await fetch(`${this.api}/repos/${this.repo}${url}`, {
       method,
       cache: "no-store",
@@ -99,14 +129,19 @@ class GitHubStore implements Store {
         Authorization: `Bearer ${this.token}`,
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
+        ...(hit ? { "If-None-Match": hit.etag } : {}),
         ...(body ? { "Content-Type": "application/json" } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (r.status === 304 && hit) return hit.body as any; // eslint-disable-line @typescript-eslint/no-explicit-any
     if (r.status === 404) throw new NotFound(url);
     if (r.status === 409 || r.status === 422) throw new Conflict(url);
     if (!r.ok) throw new Error(`GitHub ${method} ${url}: ${r.status}`);
-    return r.json();
+    const json = await r.json();
+    const etag = r.headers.get("etag");
+    if (method === "GET" && etag) this.etags.set(url, { etag, body: json });
+    return json;
   }
   private enc = (p: string) => p.split("/").map(encodeURIComponent).join("/");
 
@@ -151,6 +186,23 @@ class GitHubStore implements Store {
     const doc = await this.read(from);
     await this.write(to, doc.content, null, author);
     await this.remove(from, doc.sha, author);
+  }
+  async readData(p: string) {
+    try {
+      return await this.read(checkData(p));
+    } catch (e) {
+      if (e instanceof NotFound) return null;
+      throw e;
+    }
+  }
+  async writeData(p: string, content: string, sha: string | null, message: string) {
+    const r = await this.gh("PUT", `/contents/${this.enc(checkData(p))}`, {
+      message,
+      content: Buffer.from(content, "utf8").toString("base64"),
+      branch: this.branch,
+      ...(sha ? { sha } : {}),
+    });
+    return r.content.sha as string;
   }
 }
 

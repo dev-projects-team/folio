@@ -2,15 +2,22 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { z } from "zod";
 import { cleanPath } from "@/lib/paths";
-import { isMember, verifyToken, type Via } from "@/lib/session";
+import { isMember, people, verifyToken, type Via } from "@/lib/session";
 import { Conflict, NotFound, store } from "@/lib/store";
+import { BadOp, loadDaily, loadTracker, runOp, saveDaily } from "@/lib/tracker";
+import { STATUSES, type Task, type Tracker } from "@/lib/tracker-types";
 
 const INSTRUCTIONS = `Folio is the team's shared docs. Each doc is a Markdown file; folders are directories.
 - Paths are relative and end in .md, e.g. "reels/day-3-plan.md". Use letters, numbers, spaces, - _ . and / only.
 - Folders are plain containers with no page of their own. Writing "folder/doc.md" creates the folder.
 - Use plain Markdown: headings, lists, checkboxes, links, code, and GitHub tables (| a | b |). No YAML front-matter or HTML; the editor drops them.
 - To change a doc: read_doc first, then write_doc with the sha you read. If it fails with a conflict, read again and merge.
-- Every write is a git commit in the signed-in user's name, so keep edits focused.`;
+- Every write is a git commit in the signed-in user's name, so keep edits focused.
+
+Folio also tracks work: projects (with milestones), tasks (T-12) and a daily log per person.
+- list_tasks / list_projects to look; tracker_change to create or update (one change per call).
+- Task status: todo, doing, blocked, done. Dates are YYYY-MM-DD. Assignees are team logins from list_projects.
+- read_daily / write_daily for daily logs (done, next, blockers). write_daily writes the signed-in user's own log.`;
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 const fail = (t: string) => ({ content: [{ type: "text" as const, text: t }], isError: true });
@@ -96,6 +103,106 @@ const handler = createMcpHandler(
       async ({ path, sha }, ctx) => run(path, ctx.http?.authInfo, async (p, login) => {
         await store().remove(p, sha, login);
         return text(`Deleted ${p}.`);
+      }),
+    );
+    // ---- Tracker: tasks, projects, milestones, daily logs ----
+    const line = (t: Task, tr: Tracker) =>
+      `${t.id} [${t.status}${t.priority === "high" ? ", high" : ""}] ${t.title}` +
+      [t.assignee && `@${t.assignee}`, t.project && `project:${tr.projects.find((p) => p.id === t.project)?.name ?? t.project}`,
+        t.milestone && `milestone:${t.milestone}`, t.due && `due:${t.due}`, t.doc && `doc:${t.doc}`].filter(Boolean).map((x) => ` ${x}`).join("");
+    const guard = async (authInfo: AuthInfo | undefined, fn: (login: string) => Promise<ReturnType<typeof text>>) => {
+      const login = String(authInfo?.extra?.login ?? "");
+      if (!login) return fail("Not signed in.");
+      try {
+        return await fn(login);
+      } catch (e) {
+        if (e instanceof BadOp) return fail(e.message);
+        throw e;
+      }
+    };
+
+    server.registerTool(
+      "list_tasks",
+      {
+        title: "List tasks",
+        description: "List tasks, newest first. Filter by assignee login, project id, status, or text. Done tasks are left out unless status is 'done' or include_done is true.",
+        inputSchema: z.object({
+          assignee: z.string().optional(), project: z.string().optional(), status: z.enum(STATUSES).optional(),
+          query: z.string().optional(), include_done: z.boolean().optional(), limit: z.number().int().min(1).max(500).optional(),
+        }),
+      },
+      async (a, ctx) => guard(ctx.http?.authInfo, async () => {
+        const { data } = await loadTracker();
+        const q = a.query?.toLowerCase();
+        const list = data.tasks.filter((t) =>
+          (!a.assignee || t.assignee?.toLowerCase() === a.assignee.toLowerCase()) && (!a.project || t.project === a.project) &&
+          (a.status ? t.status === a.status : a.include_done || t.status !== "done") &&
+          (!q || t.title.toLowerCase().includes(q) || (t.notes ?? "").toLowerCase().includes(q)));
+        const out = list.slice(-(a.limit ?? 100)).reverse();
+        return text(out.length ? out.map((t) => line(t, data) + (t.notes ? `\n    ${t.notes.slice(0, 300).replace(/\n/g, " ")}` : "")).join("\n") : "No tasks match.");
+      }),
+    );
+
+    server.registerTool(
+      "list_projects",
+      { title: "List projects", description: "Projects with their milestones and task counts, plus the team logins tasks can be assigned to.", inputSchema: z.object({}) },
+      async (_a, ctx) => guard(ctx.http?.authInfo, async () => {
+        const { data } = await loadTracker();
+        const team = people();
+        const body = data.projects.map((p) => {
+          const tasks = data.tasks.filter((t) => t.project === p.id);
+          const ms = data.milestones.filter((m) => m.project === p.id)
+            .map((m) => `  - ${m.id} ${m.done ? "[done] " : ""}${m.title}${m.due ? ` (due ${m.due})` : ""}`);
+          return [`${p.id}: ${p.name} [${p.status}]${p.owner ? ` owner @${p.owner}` : ""}${p.folder ? ` docs:${p.folder}/` : ""} · ${tasks.filter((t) => t.status === "done").length}/${tasks.length} tasks done`, ...ms].join("\n");
+        });
+        return text(`Team: ${team.join(", ")}\n\n${body.join("\n\n") || "No projects yet."}`);
+      }),
+    );
+
+    server.registerTool(
+      "tracker_change",
+      {
+        title: "Change tasks, projects or milestones",
+        description: `One change. Examples:
+{"op":"task.create","title":"Fix login","assignee":"MATHAN-S","project":"folio","due":"2026-12-01","priority":"high"}
+{"op":"task.update","id":"T-12","patch":{"status":"done"}}   (null in a patch clears a field)
+{"op":"task.delete","id":"T-12"}
+{"op":"project.create","name":"Reel pipeline","folder":"reels"}
+{"op":"project.update","id":"reel-pipeline","patch":{"status":"paused"}}
+{"op":"milestone.create","project":"reel-pipeline","title":"First 10 reels","due":"2026-12-15"}
+{"op":"milestone.update","id":"M-3","patch":{"done":true}}`,
+        inputSchema: z.object({ change: z.record(z.string(), z.unknown()).describe("The change object, with an op field") }),
+      },
+      async ({ change }, ctx) => guard(ctx.http?.authInfo, async (login) => {
+        const t = await runOp(change, login);
+        const kind = (change as { op?: string }).op;
+        const id = kind === "task.create" ? `T-${t.seq.task}` : kind === "milestone.create" ? `M-${t.seq.milestone}` : (change as { id?: string }).id;
+        const task = t.tasks.find((x) => x.id === id);
+        return text(`Done: ${kind}${id ? ` ${id}` : ""}.${task ? `\n${line(task, t)}` : ""}`);
+      }),
+    );
+
+    server.registerTool(
+      "read_daily",
+      { title: "Read daily logs", description: "Daily logs for one day (YYYY-MM-DD), every person.", inputSchema: z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }) },
+      async ({ date }, ctx) => guard(ctx.http?.authInfo, async () => {
+        const day = (await loadDaily(date.slice(0, 7))).data[date] ?? {};
+        const body = Object.entries(day).map(([who, e]) =>
+          `## ${who}\nDone: ${e.done || "-"}\nNext: ${e.next || "-"}${e.blockers ? `\nBlockers: ${e.blockers}` : ""}`);
+        return text(body.join("\n\n") || `No logs for ${date}.`);
+      }),
+    );
+
+    server.registerTool(
+      "write_daily",
+      {
+        title: "Write my daily log",
+        description: "Save the signed-in user's log for a day. Replaces that day's log, so include everything.",
+        inputSchema: z.object({ date: z.string(), done: z.string(), next: z.string(), blockers: z.string().optional() }),
+      },
+      async (a, ctx) => guard(ctx.http?.authInfo, async (login) => {
+        await saveDaily(a, login);
+        return text(`Saved ${login}'s log for ${a.date}.`);
       }),
     );
   },
