@@ -19,6 +19,7 @@ const PATHS = {
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.01" /></>,
   trash: <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  folder: <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />,
 } as const;
 export type IconName = keyof typeof PATHS;
 export function Icon({ name, className = "h-4 w-4" }: { name: IconName; className?: string }) {

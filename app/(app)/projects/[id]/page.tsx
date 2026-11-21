@@ -64,14 +64,9 @@ export default function ProjectPage() {
           <h2 className="mb-2 text-[13px] font-semibold text-stone-700">Docs {p.folder && <span className="font-normal text-stone-400">in {p.folder}/</span>}</h2>
           {!p.folder ? <Empty>Pick a docs folder above to list its docs here.</Empty>
             : !folderDocs.length ? <Empty>No docs in {p.folder} yet.</Empty>
-            : <ul className="rounded-lg border border-stone-200 p-1">{folderDocs.map((d) => (
-                <li key={d}>
-                  <Link href={docHref(d)} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13.5px] text-stone-700 transition-colors hover:bg-stone-100">
-                    <Icon name="file" className="h-4 w-4 text-stone-400" />
-                    <span className="truncate">{d.slice(p.folder!.length + 1).replace(/\.md$/, "")}</span>
-                  </Link>
-                </li>
-              ))}</ul>}
+            : <ul className="max-h-[420px] overflow-y-auto rounded-lg border border-stone-200 p-1">
+                <DocTree node={buildTree(folderDocs.map((d) => d.slice(p.folder!.length + 1)))} base={p.folder} />
+              </ul>}
         </section>
       </div>
 
@@ -84,6 +79,61 @@ export default function ProjectPage() {
         <Board tasks={tasks} newDefaults={{ project: p.id }} />
       </section>
     </Page>
+  );
+}
+
+// Docs panel: folders start collapsed so a big folder stays one short list.
+type Tree = { dirs: Map<string, Tree>; files: string[]; count: number };
+function buildTree(paths: string[]): Tree {
+  const root: Tree = { dirs: new Map(), files: [], count: 0 };
+  for (const path of paths) {
+    const parts = path.split("/");
+    let node = root;
+    node.count++;
+    for (const dir of parts.slice(0, -1)) {
+      if (!node.dirs.has(dir)) node.dirs.set(dir, { dirs: new Map(), files: [], count: 0 });
+      node = node.dirs.get(dir)!;
+      node.count++;
+    }
+    node.files.push(parts[parts.length - 1]);
+  }
+  return root;
+}
+
+const ROW = "flex w-full items-center gap-2 rounded-md py-1.5 pr-2 text-left text-[13.5px] text-stone-700 transition-colors hover:bg-stone-100";
+
+function DocTree({ node, base, depth = 0 }: { node: Tree; base: string; depth?: number }) {
+  const pad = { paddingLeft: 8 + depth * 18 };
+  return (
+    <>
+      {[...node.dirs].sort(([a], [b]) => a.localeCompare(b)).map(([name, child]) => (
+        <DocFolder key={name} name={name} node={child} base={`${base}/${name}`} depth={depth} />
+      ))}
+      {node.files.sort().map((f) => (
+        <li key={f}>
+          <Link href={docHref(`${base}/${f}`)} className={ROW} style={pad}>
+            <span className="w-3.5" />
+            <Icon name="file" className="h-4 w-4 text-stone-400" />
+            <span className="truncate">{f.replace(/\.md$/, "")}</span>
+          </Link>
+        </li>
+      ))}
+    </>
+  );
+}
+
+function DocFolder({ name, node, base, depth }: { name: string; node: Tree; base: string; depth: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={ROW} style={{ paddingLeft: 8 + depth * 18 }}>
+        <Icon name="right" className={`h-3.5 w-3.5 text-stone-400 transition-transform duration-150 ${open ? "rotate-90" : ""}`} />
+        <Icon name="folder" className="h-4 w-4 text-stone-400" />
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        <span className="text-[11.5px] tabular-nums text-stone-400">{node.count}</span>
+      </button>
+      {open && <ul><DocTree node={node} base={base} depth={depth + 1} /></ul>}
+    </li>
   );
 }
 
