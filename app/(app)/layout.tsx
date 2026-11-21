@@ -23,7 +23,7 @@ async function Gate({ children }: { children: React.ReactNode }) {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#f7f6f3]" />}>
+    <Suspense fallback={<div className="h-full bg-[var(--folio-canvas)]" />}>
       <Gate>{children}</Gate>
     </Suspense>
   );

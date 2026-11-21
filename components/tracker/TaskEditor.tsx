@@ -71,7 +71,7 @@ export default function TaskEditor({ task, onClose }: { task: Partial<Task>; onC
   const label = "mb-1.5 block text-[12px] font-medium text-stone-500";
   return (
     <dialog ref={dialog} onClose={onClose} onClick={(e) => e.target === dialog.current && onClose()}
-      className="m-auto w-[min(640px,calc(100vw-32px))] overflow-visible rounded-xl p-0 shadow-2xl backdrop:bg-stone-900/30 animate-[folio-pop_150ms_ease-out] motion-reduce:animate-none">
+      className="m-auto w-[min(640px,calc(100vw-32px))] overflow-visible rounded-xl p-0 shadow-2xl backdrop:bg-black/50 animate-[folio-pop_150ms_ease-out] motion-reduce:animate-none">
       <form onSubmit={save} onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && save()} className="p-6">
         <div className="mb-3 flex items-center gap-2 text-[12px] text-stone-400">
           <span className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-stone-500">{task.id ?? "New task"}</span>

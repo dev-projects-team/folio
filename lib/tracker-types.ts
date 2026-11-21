@@ -9,7 +9,6 @@ export type Project = {
   id: string; // slug
   name: string;
   status: (typeof PROJECT_STATUSES)[number];
-  owner?: string;
   folder?: string; // docs folder in Folio, e.g. "Berow"
   summary?: string;
   createdAt: string;

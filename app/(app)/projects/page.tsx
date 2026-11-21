@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useTracker } from "@/components/tracker/TrackerProvider";
 import { projectId } from "@/lib/tracker-types";
 import { Icon, TextField, useUi } from "@/components/tracker/controls";
-import { Avatar, BTN_GHOST, BTN_PRIMARY, Empty, Loading, Page, PageHead, fmtDate } from "@/components/tracker/ui";
+import { BTN_GHOST, BTN_PRIMARY, Empty, Loading, Page, PageHead, fmtDate } from "@/components/tracker/ui";
 
 export default function ProjectsPage() {
   const { tracker, ready, run } = useTracker();
@@ -56,7 +56,6 @@ export default function ProjectsPage() {
                 <div className="flex items-center gap-2">
                   <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold text-stone-900">{p.name}</h2>
                   {p.status !== "active" && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] capitalize text-stone-500">{p.status}</span>}
-                  {p.owner && <Avatar login={p.owner} />}
                 </div>
                 {p.summary && <p className="mt-1 line-clamp-2 text-[13px] text-stone-500">{p.summary}</p>}
                 <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-stone-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>

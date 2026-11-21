@@ -40,7 +40,7 @@ async function Forms({ searchParams }: { searchParams: Params }) {
 
 export default function Login({ searchParams }: { searchParams: Params }) {
   return (
-    <main className="flex h-full items-center justify-center bg-[#f7f6f3]">
+    <main className="flex h-full items-center justify-center bg-[var(--folio-canvas)]">
       <div className="w-80 rounded-lg border border-stone-200 bg-white p-8 text-center shadow-sm">
         <h1 className="mb-1 text-2xl font-semibold">Folio</h1>
         <p className="mb-6 text-sm text-stone-500">Team docs</p>

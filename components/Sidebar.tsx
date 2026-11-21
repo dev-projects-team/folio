@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cleanPath, titleOf } from "@/lib/paths";
+import { ThemeToggle } from "./theme";
 
 type Node = { name: string; path?: string; dir?: string; children: Map<string, Node> };
 type Creating = { mode: "doc" | "folder"; dir: string } | null;
@@ -302,7 +303,7 @@ export default function Sidebar({ login, avatar }: { login: string; avatar: stri
     ) : null;
 
   return (
-    <aside className={`flex h-full shrink-0 flex-col border-r border-stone-200/80 bg-[#f7f7f5] transition-[width] duration-200 ease-out motion-reduce:transition-none ${collapsed ? "w-[52px]" : "w-64"}`}
+    <aside className={`flex h-full shrink-0 flex-col border-r border-stone-200/80 bg-[var(--folio-sidebar)] transition-[width] duration-200 ease-out motion-reduce:transition-none ${collapsed ? "w-[52px]" : "w-64"}`}
       aria-label="Sidebar">
       {/* Pinned header */}
       <div className="px-2 pt-3">
@@ -390,6 +391,7 @@ export default function Sidebar({ login, avatar }: { login: string; avatar: stri
 
       {/* Pinned footer */}
       <div className="space-y-px border-t border-stone-200/80 p-2">
+        <div className={collapsed ? "" : "pb-1.5"}><ThemeToggle compact={collapsed} /></div>
         {collapsed && (
           <button onClick={() => setCollapsed(false)} className={`${ROW} ${IDLE} w-full justify-center`} title="Expand sidebar" aria-label="Expand sidebar">
             <Icon name="panel" className="text-stone-400" />

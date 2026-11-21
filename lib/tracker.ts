@@ -55,7 +55,6 @@ const taskFields = {
 const projectFields = {
   name: z.string().trim().min(1).max(80),
   status: z.enum(PROJECT_STATUSES),
-  owner: opt(z.string()),
   folder: opt(z.string().max(200)),
   summary: opt(z.string().max(500)),
 };

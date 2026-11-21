@@ -13,7 +13,7 @@ const STATUS_DOTS = { active: "bg-emerald-500", paused: "bg-amber-400", done: "b
 
 export default function ProjectPage() {
   const id = decodeURIComponent(useParams<{ id: string }>().id);
-  const { tracker, people, docs, ready, run, openTask } = useTracker();
+  const { tracker, docs, ready, run, openTask } = useTracker();
   const { toast } = useUi();
   const { f, setF, tasks } = useFilters(id);
   const p = tracker.projects.find((x) => x.id === id);
@@ -47,14 +47,10 @@ export default function ProjectPage() {
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         className={`${inline} mt-0.5 py-1 text-[14px] text-stone-500 placeholder:text-stone-300`} />
 
-      <div className="mt-4 grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid max-w-md grid-cols-1 gap-3 sm:grid-cols-2">
         <div><span className={label}>Status</span>
           <Select label="Project status" value={p.status} onChange={(v) => update({ status: v })}
             options={PROJECT_STATUSES.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1), dot: STATUS_DOTS[s] }))} />
-        </div>
-        <div><span className={label}>Owner</span>
-          <Select label="Owner" value={p.owner ?? ""} onChange={(v) => update({ owner: v || null })}
-            options={[{ value: "", label: "No owner" }, ...people.map((x) => ({ value: x, label: x }))]} />
         </div>
         <div><span className={label}>Docs folder</span>
           <Select label="Docs folder" value={p.folder ?? ""} onChange={(v) => update({ folder: v || null })}

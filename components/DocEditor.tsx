@@ -9,14 +9,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cleanPath } from "@/lib/paths";
 import { refreshSidebar } from "./Sidebar";
 import { useUi } from "./tracker/controls";
+import { useTheme } from "./theme";
 
 const url = (p: string) => `/api/docs/${p.split("/").map(encodeURIComponent).join("/")}`;
 type Status = "loading" | "saved" | "unsaved" | "saving" | "conflict" | "error" | "missing";
+
+const TB = "inline-flex h-7 items-center rounded-md px-2.5 text-[12.5px] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97]";
+const TB_PRIMARY = `${TB} bg-stone-900 text-white hover:bg-stone-700`;
+const TB_GHOST = `${TB} text-stone-500 hover:bg-stone-100 hover:text-stone-800`;
 
 export default function DocEditor({ path }: { path: string }) {
   const editor = useCreateBlockNote();
   const router = useRouter();
   const { confirm } = useUi();
+  const { resolved: theme } = useTheme();
   const sha = useRef<string>("");
   // Every sha this tab has loaded or saved. A poll that reports one of these is stale, not a new change.
   const seen = useRef(new Set<string>());
@@ -163,21 +169,20 @@ export default function DocEditor({ path }: { path: string }) {
           title="Rename (use / for folders)"
         />
         <span className={`text-xs ${status === "conflict" || status === "error" ? "text-red-600" : "text-stone-400"}`}>{label[status]}</span>
+        {/* Save appears only when there is something to save (no grey disabled button). */}
         {status === "conflict" ? (
-          <button onClick={() => location.reload()} className="rounded bg-stone-900 px-3 py-1 text-xs text-white">Reload</button>
-        ) : (
-          <button onClick={save} disabled={status !== "unsaved"} className="rounded bg-stone-900 px-3 py-1 text-xs text-white disabled:opacity-30">
-            Save
-          </button>
+          <button onClick={() => location.reload()} className={TB_PRIMARY}>Reload</button>
+        ) : status === "unsaved" && (
+          <button onClick={save} className={`${TB_PRIMARY} animate-[folio-pop_120ms_ease-out] motion-reduce:animate-none`}>Save</button>
         )}
-        <button onClick={toggleWide} className="text-xs text-stone-400 hover:text-stone-700" title="Change page width">
+        <button onClick={toggleWide} className={TB_GHOST} title="Change page width">
           {wide ? "Narrow" : "Wide"}
         </button>
-        <button onClick={remove} className="text-xs text-stone-400 hover:text-red-600">Delete</button>
+        <button onClick={remove} className={`${TB_GHOST} hover:!bg-red-50 hover:!text-red-600`}>Delete</button>
       </div>
       <BlockNoteView
         editor={editor}
-        theme="light"
+        theme={theme}
         editable={status !== "loading"}
         onChange={() => !applying.current && setStatus((s) => (s === "saved" ? "unsaved" : s))}
       />

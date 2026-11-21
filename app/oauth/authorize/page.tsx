@@ -5,7 +5,7 @@ import { clientFor } from "@/lib/oauth";
 
 type Params = Promise<Record<string, string | undefined>>;
 const Box = ({ children }: { children: React.ReactNode }) => (
-  <main className="flex h-full items-center justify-center bg-[#f7f6f3]">
+  <main className="flex h-full items-center justify-center bg-[var(--folio-canvas)]">
     <div className="w-96 rounded-lg border border-stone-200 bg-white p-8 shadow-sm">{children}</div>
   </main>
 );

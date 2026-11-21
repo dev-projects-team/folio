@@ -153,7 +153,7 @@ const handler = createMcpHandler(
           const tasks = data.tasks.filter((t) => t.project === p.id);
           const ms = data.milestones.filter((m) => m.project === p.id)
             .map((m) => `  - ${m.id} ${m.done ? "[done] " : ""}${m.title}${m.due ? ` (due ${m.due})` : ""}`);
-          return [`${p.id}: ${p.name} [${p.status}]${p.owner ? ` owner @${p.owner}` : ""}${p.folder ? ` docs:${p.folder}/` : ""} · ${tasks.filter((t) => t.status === "done").length}/${tasks.length} tasks done`, ...ms].join("\n");
+          return [`${p.id}: ${p.name} [${p.status}]${p.folder ? ` docs:${p.folder}/` : ""} · ${tasks.filter((t) => t.status === "done").length}/${tasks.length} tasks done`, ...ms].join("\n");
         });
         return text(`Team: ${team.join(", ")}\n\n${body.join("\n\n") || "No projects yet."}`);
       }),

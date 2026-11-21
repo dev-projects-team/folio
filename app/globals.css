@@ -5,9 +5,67 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* ---- Light / dark theme ----
+   The theme is a class on <html> ("dark" or none), set before first paint by the script in app/layout.tsx.
+   Tailwind 4 compiles every color utility to var(--color-…), so dark mode swaps the variables here
+   instead of adding dark: classes to every element. The stone scale is mirrored (900 becomes light),
+   so "bg-stone-900 text-white" stays a high-contrast button in both themes. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --folio-canvas: #f7f6f3; /* page behind cards, loading screen */
+  --folio-sidebar: #f7f7f5;
+  --folio-text: #37352f;
+  --folio-rule: #ebeae6; /* table borders in docs */
+  --folio-th: #f7f6f3;
+  --folio-th-text: #55534e;
+  --folio-row-hover: #fbfbfa;
+}
+
+.dark {
+  color-scheme: dark;
+  --folio-canvas: #141414;
+  --folio-sidebar: #1d1d1c;
+  --folio-text: #e6e4e0;
+  --folio-rule: #343432;
+  --folio-th: #232322;
+  --folio-th-text: #b5b2ad;
+  --folio-row-hover: #222221;
+
+  --color-white: #191919;
+  --color-stone-50: #1f1f1e;
+  --color-stone-100: #272726;
+  --color-stone-200: #353533;
+  --color-stone-300: #4a4946;
+  --color-stone-400: #7f7c77;
+  --color-stone-500: #9d9a95;
+  --color-stone-600: #b7b4af;
+  --color-stone-700: #d0cdc8;
+  --color-stone-800: #e3e1dd;
+  --color-stone-900: #eeece9;
+  --color-stone-950: #f7f6f4;
+
+  /* Accent tints: light washes become dark washes, dark text becomes bright text. */
+  --color-red-50: #3a1d1d;
+  --color-red-100: #4a2323;
+  --color-red-200: #6b2c2c;
+  --color-red-300: #8c3636;
+  --color-red-600: #f07070;
+  --color-red-700: #f59292;
+  --color-emerald-50: #142a20;
+  --color-emerald-200: #1f4a36;
+  --color-emerald-600: #34d399;
+  --color-emerald-800: #9ae6c3;
+  --color-amber-50: #33290f;
+  --color-amber-700: #f2c35c;
+  --color-blue-50: #16233a;
+  --color-blue-200: #26426e;
+  --color-blue-600: #78adff;
+}
+
 body {
-  background: #ffffff;
-  color: #37352f;
+  background: var(--color-white);
+  color: var(--folio-text);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
@@ -21,14 +79,14 @@ body {
   font-variant-numeric: tabular-nums;
   border-collapse: separate;
   border-spacing: 0;
-  border: 1px solid #ebeae6;
+  border: 1px solid var(--folio-rule);
   border-radius: 6px;
 }
 .bn-container .bn-editor.ProseMirror [data-content-type="table"] :is(td, th):not(.column-resize-dragging) {
   min-width: 0 !important;
   padding: 6px 12px;
   border: 0;
-  border-bottom: 1px solid #ebeae6;
+  border-bottom: 1px solid var(--folio-rule);
   vertical-align: top;
   line-height: 1.45;
 }
@@ -40,24 +98,30 @@ body {
 }
 .bn-container .bn-editor [data-content-type="table"] tr:last-child > :is(td, th) { border-bottom: 0; }
 .bn-container .bn-editor [data-content-type="table"] th {
-  background: #f7f6f3;
+  background: var(--folio-th);
   font-weight: 600;
-  color: #55534e;
+  color: var(--folio-th-text);
 }
-.bn-container .bn-editor [data-content-type="table"] tr:hover > td { background: #fbfbfa; }
+.bn-container .bn-editor [data-content-type="table"] tr:hover > td { background: var(--folio-row-hover); }
 /* Keep the first column (usually the name) in view while scrolling sideways. */
 .bn-container .bn-editor [data-content-type="table"] :is(td, th):first-child {
   position: sticky;
   left: 0;
   z-index: 1;
-  background: #fff;
-  border-right: 1px solid #ebeae6;
+  background: var(--color-white);
+  border-right: 1px solid var(--folio-rule);
 }
 /* The sticky first column wraps sooner, so it does not cover the page when you scroll sideways. */
 .bn-container .bn-editor [data-content-type="table"] :is(td, th):first-child > p { max-width: 16rem; }
-.bn-container .bn-editor [data-content-type="table"] th:first-child { background: #f7f6f3; }
-.bn-container .bn-editor [data-content-type="table"] tr:hover > td:first-child { background: #fbfbfa; }
+.bn-container .bn-editor [data-content-type="table"] th:first-child { background: var(--folio-th); }
+.bn-container .bn-editor [data-content-type="table"] tr:hover > td:first-child { background: var(--folio-row-hover); }
 
 /* Tracker controls: popovers scale in from the top, toasts rise in. Reduced motion turns both off (see controls.tsx). */
 @keyframes folio-pop { from { opacity: 0; transform: scale(0.97) translateY(-2px); } }
 @keyframes folio-toast { from { opacity: 0; transform: translateY(8px); } }
+
+/* BlockNote dark theme: use the page color instead of its own grey. */
+.dark .bn-container[data-color-scheme="dark"] {
+  --bn-colors-editor-background: var(--color-white);
+  --bn-colors-menu-background: #232322;
+}
