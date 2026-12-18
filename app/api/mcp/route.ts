@@ -218,4 +218,14 @@ async function verify(_req: Request, bearer?: string): Promise<AuthInfo | undefi
 }
 
 const authed = withMcpAuth(handler, verify, { required: true });
-export { authed as GET, authed as POST, authed as DELETE };
+// No server-to-client stream. An MCP client opens GET as a long-lived SSE stream; on Vercel each one
+// ran until the function timeout (300 s × 2 GB) and used 94% of the Hobby compute in Nov 2026, which
+// paused the whole account. The MCP spec lets a server answer 405 here; clients then use POST only.
+export function GET() {
+  return new Response(null, { status: 405, headers: { Allow: "POST, DELETE" } });
+}
+
+// Tool calls are short; cap anything that hangs.
+export const maxDuration = 60;
+
+export { authed as POST, authed as DELETE };
